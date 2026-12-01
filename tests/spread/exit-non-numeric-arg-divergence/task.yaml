@@ -9,7 +9,7 @@ systems:
 # ValueError silently and uses 1. This task encodes the *current* behaviour so
 # future reconciliation flips it green by reversal.
 execute: |
-  # https://pubs.opengroup.org/onlinepubs/9699919799/utilities/V3_chap02.html#tag_18_25
+  # https://pubs.opengroup.org/onlinepubs/9699919799/utilities/V3_chap02.html#tag_18_21
   source "${SPREAD_PATH}/tests/spread/lib.sh"
   pebble_up
 

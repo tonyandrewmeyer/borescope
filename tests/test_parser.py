@@ -117,3 +117,16 @@ def test_comment_hides_unsupported_operators():
 def test_hash_inside_word_or_quotes_is_literal():
     assert parse_pipeline('echo a#b') == [['echo', 'a#b']]
     assert parse_pipeline('echo \'#x\' "#y" \\#z') == [['echo', '#x', '#y', '#z']]
+
+
+def test_expand_special_parameter_question_mark():
+    env = {'?': '3'}
+    assert parse_and_expand('echo $?', env) == [['echo', '3']]
+    assert parse_and_expand('echo "rc=$?"', env) == [['echo', 'rc=3']]
+    assert parse_and_expand('echo ${?}x', env) == [['echo', '3x']]
+
+
+def test_special_parameter_literal_when_quoted_or_escaped():
+    env = {'?': '3'}
+    assert parse_and_expand("echo '$?'", env) == [['echo', '$?']]
+    assert parse_and_expand('echo \\$?', env) == [['echo', '$?']]

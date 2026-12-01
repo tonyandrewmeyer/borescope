@@ -70,7 +70,9 @@ class Exit(Command):
     usage = 'exit [code]'
 
     def run(self, ctx: ShellContext, args: list[str], stdin: str | None = None) -> Result:
-        code = 0
+        # POSIX XCU exit: with no operand, the status is that of the last
+        # command executed.
+        code = ctx.last_exit
         if args:
             try:
                 code = int(args[0])

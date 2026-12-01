@@ -28,7 +28,8 @@ and [`exec`](#exec) runs anything else that's already in the container. Run
 
 The REPL parser is intentionally tiny: **one command at a time, with at most a
 single `|` pipe between two stages.** Variables (`$VAR`, `${VAR}`) expand from
-the session's tracked environment.
+the session's tracked environment, and the special parameter `$?` expands to
+the exit status of the previous command (for a pipe, its last stage).
 
 These shell features are **not** supported, and borescope reports a clear error
 rather than doing something surprising:
@@ -55,7 +56,7 @@ State and session commands.
 | `env` | `env` | Show the shell's tracked environment. |
 | `clear` | `clear` | Clear the screen. |
 | `help`, `?` | `help` | List available commands. |
-| `exit`, `quit` | `exit [code]` | Leave borescope (optionally with an exit code). <kbd>Ctrl-D</kbd> also exits. |
+| `exit`, `quit` | `exit [code]` | Leave borescope with *code*, or with the last command's status (`$?`) if omitted. <kbd>Ctrl-D</kbd> also exits. |
 
 {#files}
 ## File commands

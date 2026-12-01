@@ -108,7 +108,8 @@ and <a href="#exec"><code>exec</code></a> runs anything else that's already in t
 <h2 id="grammar">Line grammar</h2>
 <p>The REPL parser is intentionally tiny: <strong>one command at a time, with at most a
 single <code>|</code> pipe between two stages.</strong> Variables (<code>$VAR</code>, <code>${VAR}</code>) expand from
-the session's tracked environment.</p>
+the session's tracked environment, and the special parameter <code>$?</code> expands to
+the exit status of the previous command (for a pipe, its last stage).</p>
 <p>These shell features are <strong>not</strong> supported, and borescope reports a clear error
 rather than doing something surprising:</p>
 <ul>
@@ -164,7 +165,7 @@ needs a real shell, <a href="#exec"><code>exec</code></a> a binary in the contai
 <tr>
 <td><code>exit</code>, <code>quit</code></td>
 <td><code>exit [code]</code></td>
-<td>Leave borescope (optionally with an exit code). <kbd>Ctrl-D</kbd> also exits.</td>
+<td>Leave borescope with <em>code</em>, or with the last command's status (<code>$?</code>) if omitted. <kbd>Ctrl-D</kbd> also exits.</td>
 </tr>
 </tbody>
 </table>

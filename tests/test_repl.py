@@ -89,3 +89,48 @@ def test_broken_pipe_propagates_instead_of_reporting(ctx):
     shell.registry['boom'] = cast('Command', Boom())
     with pytest.raises(BrokenPipeError):
         shell.run_line('boom')
+
+
+def test_question_mark_expands_to_last_exit_status(ctx, capsys):
+    shell = Shell(ctx)
+    assert shell.execute_and_emit('echo $?') == 0
+    assert shell.execute_and_emit('cat /no/such/file') == 1
+    assert shell.execute_and_emit('echo $?') == 0
+    assert shell.execute_and_emit('frobnicate') == 127
+    assert shell.execute_and_emit('echo "status: $?"') == 0
+    assert capsys.readouterr().out.splitlines() == ['0', '1', 'status: 127']
+
+
+def test_question_mark_after_pipe_is_last_stage_status(ctx, capsys):
+    shell = Shell(ctx)
+    shell.execute_and_emit('cat /etc/passwd | grep no-such-user')
+    shell.execute_and_emit('echo $?')
+    assert capsys.readouterr().out.splitlines() == ['1']
+
+
+def test_question_mark_not_listed_by_env(ctx):
+    shell = Shell(ctx)
+    shell.execute_and_emit('cat /no/such/file')
+    assert '?=' not in shell.run_line('env').output
+
+
+def test_bare_exit_uses_last_status(ctx):
+    shell = Shell(ctx)
+    shell.execute_and_emit('cat /no/such/file')
+    assert shell.execute_and_emit('exit') == 1
+
+
+def test_bare_exit_from_fresh_shell_is_zero(ctx):
+    assert Shell(ctx).execute_and_emit('exit') == 0
+
+
+def test_run_script_stops_at_exit(ctx, capsys):
+    code = Shell(ctx).run_script(['pwd\n', 'exit 3\n', 'echo unreachable\n'])
+    assert code == 3
+    assert capsys.readouterr().out.splitlines() == ['/']
+
+
+def test_run_script_returns_last_status(ctx, capsys):
+    shell = Shell(ctx)
+    assert shell.run_script(['cat /no/such/file\n', '\n']) == 1
+    assert shell.run_script(['cat /no/such/file\n', 'pwd\n']) == 0

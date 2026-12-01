@@ -5,7 +5,7 @@ systems:
   - ubuntu-24.04
 
 execute: |
-  # https://pubs.opengroup.org/onlinepubs/9699919799/utilities/V3_chap02.html#tag_18_25
+  # https://pubs.opengroup.org/onlinepubs/9699919799/utilities/V3_chap02.html#tag_18_21
   # "If n is specified, but its value is not between 0 and 255 inclusively,
   #  the exit status is undefined. ... A trap on EXIT shall be executed
   #  before the shell terminates, except when the exit utility is invoked

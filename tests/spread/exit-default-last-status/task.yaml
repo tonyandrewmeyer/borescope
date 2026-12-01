@@ -1,0 +1,29 @@
+summary: |
+  POSIX XCU §exit — with no operand, exit with the status of the last
+  command executed (here a failing one).
+systems:
+  - ubuntu-24.04
+
+execute: |
+  # https://pubs.opengroup.org/onlinepubs/9699919799/utilities/V3_chap02.html#tag_18_21
+  # EXIT STATUS: "The exit status shall be n, if specified ... Otherwise,
+  #  the value shall be the exit value of the last command executed, or zero
+  #  if no command was executed."
+  source "${SPREAD_PATH}/tests/spread/lib.sh"
+  pebble_up
+
+  set +e
+  printf 'cat /no/such/file\nexit\n' | borescope_script 2>/dev/null
+  rc=$?
+  set -e
+  test "$rc" -eq 1
+
+  set +e
+  printf 'no-such-command\nexit\n' | borescope_script 2>/dev/null
+  rc=$?
+  set -e
+  test "$rc" -eq 127
+
+restore: |
+  source "${SPREAD_PATH}/tests/spread/lib.sh"
+  pebble_down

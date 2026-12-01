@@ -1,0 +1,49 @@
+summary: |
+  POSIX XCU §2.5.2 — the special parameter `?` expands to the decimal exit
+  status of the most recent pipeline.
+systems:
+  - ubuntu-24.04
+
+execute: |
+  # https://pubs.opengroup.org/onlinepubs/9699919799/utilities/V3_chap02.html#tag_18_05_02
+  # "? Expands to the decimal exit status of the most recent pipeline
+  #  (see Pipelines)."
+  # https://pubs.opengroup.org/onlinepubs/9699919799/utilities/V3_chap02.html#tag_18_08_02
+  # "If a command is not found, the exit status shall be 127."
+  source "${SPREAD_PATH}/tests/spread/lib.sh"
+  pebble_up
+
+  # A fresh shell has run nothing that failed: $? is 0.
+  out="$(borescope_run --command 'echo $?')"
+  test "$out" = "0"
+
+  # A failing built-in, then $? — unquoted, double-quoted and braced.
+  out="$(printf 'cat /no/such/file\necho $?\n' | borescope_script 2>/dev/null)"
+  test "$out" = "1"
+  out="$(printf 'cat /no/such/file\necho "rc=$?"\n' | borescope_script 2>/dev/null)"
+  test "$out" = "rc=1"
+  out="$(printf 'cat /no/such/file\necho ${?}\n' | borescope_script 2>/dev/null)"
+  test "$out" = "1"
+
+  # Command not found is 127.
+  out="$(printf 'no-such-command\necho $?\n' | borescope_script 2>/dev/null)"
+  test "$out" = "127"
+
+  # Success resets it to 0.
+  out="$(printf 'cat /no/such/file\npwd\necho $?\n' | borescope_script 2>/dev/null)"
+  test "$out" = "$(printf '/\n0')"
+
+  # The status of a pipeline is that of its last command (XCU §2.9.2):
+  # https://pubs.opengroup.org/onlinepubs/9699919799/utilities/V3_chap02.html#tag_18_09_02
+  # "the exit status shall be the exit status of the last command specified
+  #  in the pipeline."
+  out="$(printf 'echo hello | grep nomatch\necho $?\n' | borescope_script 2>/dev/null)"
+  test "$out" = "1"
+
+  # Single quotes keep it literal (XCU §2.2.2).
+  out="$(borescope_run --command "echo '\$?'")"
+  test "$out" = '$?'
+
+restore: |
+  source "${SPREAD_PATH}/tests/spread/lib.sh"
+  pebble_down

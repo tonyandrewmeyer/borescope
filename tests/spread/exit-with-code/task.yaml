@@ -4,7 +4,7 @@ systems:
   - ubuntu-24.04
 
 execute: |
-  # https://pubs.opengroup.org/onlinepubs/9699919799/utilities/V3_chap02.html#tag_18_25
+  # https://pubs.opengroup.org/onlinepubs/9699919799/utilities/V3_chap02.html#tag_18_21
   # "If n is specified, the exit status shall be n, modulo 256."
   source "${SPREAD_PATH}/tests/spread/lib.sh"
   pebble_up

@@ -31,8 +31,18 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   `juju ssh` relay (one round-trip per files-API call) the default listing
   costs one read per process, not three.
 
+- `$?` special parameter (POSIX XCU 2.5.2): expands to the exit status of
+  the previous command — or, for a pipe, its last stage — unquoted, in
+  double quotes, or as `${?}`. With no `&&`/`||` in the v1 grammar, this is
+  the only way to see a built-in's status from inside the shell.
+
 ### Fixed
 
+- `exit` with no operand now exits with the status of the last command
+  executed (POSIX XCU `exit`), instead of always 0.
+- `exit` in a script piped on stdin now stops the script: previously the
+  remaining lines still ran and borescope exited with the status of the
+  last line, discarding the `exit` code.
 - `tail -n 0` printed the whole input instead of nothing.
 - `head`, `tail` and `grep` split lines on `\r`, form feed, vertical tab and
   Unicode separators as well as newline, miscounting lines (and `grep -n`
