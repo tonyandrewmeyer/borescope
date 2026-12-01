@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import sys
+from collections import ChainMap
 from typing import TYPE_CHECKING
 
 from ..errors import BorescopeError
@@ -14,6 +15,8 @@ from .commands.base import ExitShell, Result, build_registry
 from .parser import ParseError, parse_and_expand
 
 if TYPE_CHECKING:
+    from collections.abc import Iterable
+
     from .context import ShellContext
 
 
@@ -28,8 +31,11 @@ class Shell:
     # -- execution ---------------------------------------------------------
     def run_line(self, line: str) -> Result:
         """Parse and run a single input line (may raise :class:`ExitShell`)."""
+        # Special parameters (POSIX XCU 2.5.2) shadow the tracked environment
+        # for expansion only; they never show up in `env`.
+        params = ChainMap({'?': str(self.ctx.last_exit)}, self.ctx.env)
         try:
-            stages = parse_and_expand(line, self.ctx.env)
+            stages = parse_and_expand(line, params)
         except ParseError as exc:
             return Result.fail(f'borescope: {exc}')
         if not stages:
@@ -77,9 +83,27 @@ class Shell:
         try:
             result = self.run_line(line)
         except ExitShell as exc:
+            self.ctx.last_exit = exc.code
             return exc.code
         self._emit(result)
         return result.code
+
+    def run_script(self, lines: Iterable[str]) -> int:
+        """Run *lines* in order (non-interactive stdin), returning the final exit status.
+
+        ``exit`` stops the script immediately, as in POSIX sh; otherwise the
+        status is that of the last command run.
+        """
+        for line in lines:
+            if not line.strip():
+                continue
+            try:
+                result = self.run_line(line.rstrip('\n'))
+            except ExitShell as exc:
+                self.ctx.last_exit = exc.code
+                return exc.code
+            self._emit(result)
+        return self.ctx.last_exit
 
     def _emit(self, result: Result) -> None:
         if result.output:

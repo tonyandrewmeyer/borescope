@@ -1,0 +1,25 @@
+summary: |
+  POSIX XCU §exit — `exit` causes the shell to exit; commands after it in a
+  non-interactive script (stdin) are not run.
+systems:
+  - ubuntu-24.04
+
+execute: |
+  # https://pubs.opengroup.org/onlinepubs/9699919799/utilities/V3_chap02.html#tag_18_21
+  # "The exit utility shall cause the shell to exit from its current
+  #  execution environment with the exit status specified by the unsigned
+  #  decimal integer n."
+  source "${SPREAD_PATH}/tests/spread/lib.sh"
+  pebble_up
+
+  set +e
+  out="$(printf 'echo before\nexit 7\necho after\n' | borescope_script)"
+  rc=$?
+  set -e
+
+  test "$rc" -eq 7
+  test "$out" = "before"
+
+restore: |
+  source "${SPREAD_PATH}/tests/spread/lib.sh"
+  pebble_down

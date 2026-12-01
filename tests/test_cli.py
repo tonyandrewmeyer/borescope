@@ -114,3 +114,11 @@ def test_broken_pipe_exits_sigpipe_quietly(monkeypatch, capsys, transport):
     code = cli.main(['--socket', '/x', 'app/0', '--command', 'pwd'])
     assert code == 141
     assert capsys.readouterr().err == ''
+
+
+def test_batch_from_stdin_exit_stops_script(monkeypatch, capsys, transport):
+    _mock_transport(monkeypatch, transport)
+    monkeypatch.setattr(cli.sys, 'stdin', io.StringIO('cat /nope\necho $?\nexit 3\npwd\n'))
+    code = cli.main(['--socket', '/x', 'app/0'])
+    assert code == 3
+    assert capsys.readouterr().out.splitlines() == ['1']

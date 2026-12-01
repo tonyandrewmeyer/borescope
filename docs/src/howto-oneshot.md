@@ -68,8 +68,17 @@ Or pipe a file:
 
 <pre><code><span class="prompt">$</span> cat checks.borescope | borescope myapp/0</code></pre>
 
-Blank lines are skipped. This is handy for canned diagnostic runbooks you keep
-in version control.
+Blank lines are skipped. `exit` stops the script there (later lines are not
+run), and `$?` expands to the status of the previous line, so a runbook can
+report or propagate a failure:
+
+<pre><code><span class="prompt">$</span> borescope myapp/0 &lt;&lt;'EOF'
+cat /etc/myapp/config.yaml
+echo "config read: $?"
+EOF</code></pre>
+
+A bare `exit` exits with the status of the command just before it. This is
+handy for canned diagnostic runbooks you keep in version control.
 
 {#exec}
 ## Running container tools

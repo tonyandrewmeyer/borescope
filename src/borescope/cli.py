@@ -177,11 +177,7 @@ def _main(argv: list[str] | None = None) -> int:
         return shell.execute_and_emit(args.command)
 
     if not sys.stdin.isatty():
-        code = 0
-        for line in sys.stdin:
-            if line.strip():
-                code = shell.execute_and_emit(line.rstrip('\n'))
-        return code
+        return shell.run_script(sys.stdin)
 
     return shell.loop()
 

@@ -40,7 +40,9 @@ _PUNCT = set('();<>|&')
 # Backslash escapes recognised inside double quotes (matching POSIX sh).
 _DQ_ESCAPES = {'"', '\\', '$', '`'}
 
-_VAR = re.compile(r'\$(\w+)|\$\{(\w+)\}')
+# ``$NAME`` / ``${NAME}``, plus the ``?`` special parameter (POSIX XCU 2.5.2),
+# which the REPL supplies in the expansion mapping as the last exit status.
+_VAR = re.compile(r'\$(\w+|\?)|\$\{(\w+|\?)\}')
 
 
 class ParseError(BorescopeError):
@@ -193,7 +195,7 @@ def parse_and_expand(line: str, env: Mapping[str, str]) -> list[list[str]]:
 
 
 def _expand_vars(text: str, env: Mapping[str, str]) -> str:
-    """Substitute ``$VAR`` / ``${VAR}`` from *env* (unknown names → empty)."""
+    """Substitute ``$VAR`` / ``${VAR}`` / ``$?`` from *env* (unknown names → empty)."""
 
     def _sub(match: re.Match[str]) -> str:
         return env.get(match.group(1) or match.group(2), '')

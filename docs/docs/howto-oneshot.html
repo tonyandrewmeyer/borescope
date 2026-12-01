@@ -150,8 +150,15 @@ logs -n 50 myapp
 EOF</code></pre>
 <p>Or pipe a file:</p>
 <pre><code><span class="prompt">$</span> cat checks.borescope | borescope myapp/0</code></pre>
-<p>Blank lines are skipped. This is handy for canned diagnostic runbooks you keep
-in version control.</p>
+<p>Blank lines are skipped. <code>exit</code> stops the script there (later lines are not
+run), and <code>$?</code> expands to the status of the previous line, so a runbook can
+report or propagate a failure:</p>
+<pre><code><span class="prompt">$</span> borescope myapp/0 &lt;&lt;'EOF'
+cat /etc/myapp/config.yaml
+echo "config read: $?"
+EOF</code></pre>
+<p>A bare <code>exit</code> exits with the status of the command just before it. This is
+handy for canned diagnostic runbooks you keep in version control.</p>
 <h2 id="exec">Running container tools</h2>
 <p><code>exec</code> works the same non-interactively, so you can reach any tool in the
 container from a script:</p>
