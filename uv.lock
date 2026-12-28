@@ -391,15 +391,15 @@ wheels = [
 
 [[package]]
 name = "pebble-shimmer"
-version = "1.2.0"
+version = "1.2.2"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "ops" },
     { name = "pyyaml" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/ee/3c/1ae50fa8ffbe9e8d4a8b84c4b29c6b7b9805acb068712d4e06b423945e8d/pebble_shimmer-1.2.0.tar.gz", hash = "sha256:39455258172036dce0ba073dabdfdb46deda0308a5f3f9c291f0760ba7853fb4", size = 52865, upload-time = "2026-11-24T06:27:00.871Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/fb/7c/e73025b7b7c98cd27cdd4bf086ea9054d6e2629362244adde4aa378255a4/pebble_shimmer-1.2.2.tar.gz", hash = "sha256:274fb17ab85943506b709a5006bd28beaa3fb7e71ec15b93d496bf05b2b4e177", size = 55577, upload-time = "2026-12-18T22:37:32.936Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/38/e1/a53d5e0f8dc0f1178fd58c9d1d2047c65038872a4b14fb71ba82927b212e/pebble_shimmer-1.2.0-py3-none-any.whl", hash = "sha256:994ff8ef160c8a6496f70318c972e5cd3b60af7463fb604cce12a35adcc8c80d", size = 26313, upload-time = "2026-11-24T06:26:59.719Z" },
+    { url = "https://files.pythonhosted.org/packages/d3/7f/46aa871e21a9e48fc75e2a3f0d655cf1d5bd0097c8773e95f85467e2aea5/pebble_shimmer-1.2.2-py3-none-any.whl", hash = "sha256:1467cd9645491da6df0af2bb3b6ccaaa80f48695740f2f98f659c2d75aabf43f", size = 27112, upload-time = "2026-12-18T22:37:31.697Z" },
 ]
 
 [[package]]
