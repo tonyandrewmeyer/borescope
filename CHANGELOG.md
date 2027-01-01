@@ -38,6 +38,15 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Fixed
 
+- `mv` no longer deletes a file that is moved onto itself (`mv f f`, `mv f .`,
+  or through a symlinked directory such as `/bin` and `/usr/bin`). Pebble has no
+  rename, so `mv` copies and then removes the source, which was the only copy.
+  `mv` and `cp` now report that the operands are the same file and exit 1.
+- `mv` keeps the file's mode and ownership, and `cp` follows POSIX: a new file
+  takes the source's mode, and an existing one keeps its own mode and owner.
+  Previously both reset the destination's mode to a default (0644 over
+  `--socket` / `--here`), which made private files world-readable and
+  executables non-executable.
 - `exit` with no operand now exits with the status of the last command
   executed (POSIX XCU `exit`), instead of always 0.
 - `exit` in a script piped on stdin now stops the script: previously the

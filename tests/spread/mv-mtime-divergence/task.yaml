@@ -1,0 +1,32 @@
+summary: |
+  KNOWN DIVERGENCE from POSIX XCU §mv — a moved file's modification time
+  becomes the time of the move; POSIX requires it to be preserved.
+systems:
+  - ubuntu-24.04
+
+# Pebble's files API has neither a rename nor any way to set a file's times, so a
+# move is a pull, a push and a remove. If Pebble grows either, reverse the final
+# test here.
+execute: |
+  # https://pubs.opengroup.org/onlinepubs/9699919799/utilities/mv.html
+  # DESCRIPTION step 6 lists the "time of last data modification" among the
+  # characteristics to duplicate.
+  source "${SPREAD_PATH}/tests/spread/lib.sh"
+  pebble_up
+
+  workdir="$(mktemp -d)"
+  printf 'x\n' > "${workdir}/src"
+  touch -t 200001010000 "${workdir}/src"
+  before="$(stat -c '%Y' "${workdir}/src")"
+
+  borescope_run --command "mv ${workdir}/src ${workdir}/dst"
+  after="$(stat -c '%Y' "${workdir}/dst")"
+
+  # Current behaviour: a fresh mtime. POSIX would require after = before.
+  test "$after" -gt "$before"
+
+  rm -rf "${workdir}"
+
+restore: |
+  source "${SPREAD_PATH}/tests/spread/lib.sh"
+  pebble_down

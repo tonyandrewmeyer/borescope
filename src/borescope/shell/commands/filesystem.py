@@ -104,15 +104,78 @@ def _input_text(ctx: ShellContext, paths: list[str], stdin: str | None) -> str:
     return stdin or ''
 
 
-def _dest_path(ctx: ShellContext, dst: str, src: str) -> str:
-    """If *dst* is an existing directory, place *src*'s basename inside it."""
+def _stat(transport: Transport, path: str) -> Any | None:
+    """Metadata for *path* (following symlinks, as Pebble does), or None if absent.
+
+    Only a definite "not found" counts as absent; any other failure propagates.
+    ``mv`` removes its source on the strength of this answer, so a dropped relay
+    must not pass for a missing file.
+    """
     try:
-        infos = ctx.transport.list_files(dst, itself=True)
-    except Exception:
-        return dst
-    if infos and _is_dir(infos[0]):
-        return posixpath.join(dst, posixpath.basename(src))
-    return dst
+        infos = transport.list_files(path, itself=True)
+    except Exception as exc:
+        # The socket client reports a 404, shimmer only the CLI's message, and
+        # the other file operations a PathError kind.
+        if (
+            getattr(exc, 'code', None) == 404
+            or getattr(exc, 'kind', None) == 'not-found'
+            or 'no such file' in str(exc).lower()
+        ):
+            return None
+        raise
+    return infos[0] if infos else None
+
+
+def _destination(ctx: ShellContext, dst: str, src: str) -> tuple[str, Any | None]:
+    """Return the path to write and the metadata of any file already there.
+
+    If *dst* is an existing directory, the path is *src*'s basename inside it.
+    """
+    info = _stat(ctx.transport, dst)
+    if info is not None and _is_dir(info):
+        dst = posixpath.join(dst, posixpath.basename(src))
+        info = _stat(ctx.transport, dst)
+    return dst, info
+
+
+def _identity(info: Any) -> tuple[Any, ...]:
+    """The metadata two names for one file must share (Pebble exposes no inode)."""
+    return (
+        info.type,
+        info.size,
+        info.permissions,
+        info.last_modified,
+        info.user_id,
+        info.group_id,
+    )
+
+
+def _push_as(
+    transport: Transport, path: str, data: bytes, info: Any, *, owner: bool
+) -> str | None:
+    """Write *data* to *path* with the mode (and, if *owner*, ownership) of *info*.
+
+    Pebble writes a new file and renames it into place, so without this every
+    write would reset the destination to 0644 and Pebble's own user. Returns a
+    warning if the content was written but the ownership could not be set.
+    """
+    if owner and info.user_id is not None and info.group_id is not None:
+        try:
+            transport.push(
+                path,
+                data,
+                permissions=info.permissions,
+                user_id=info.user_id,
+                group_id=info.group_id,
+            )
+            return None
+        except Exception as exc:
+            # Most likely an unprivileged Pebble, which can't chown. Nothing was
+            # written; if the cause was something else, this push fails too.
+            transport.push(path, data, permissions=info.permissions)
+            return f'ownership not preserved: {exc}'
+    transport.push(path, data, permissions=info.permissions)
+    return None
 
 
 # --------------------------------------------------------------------------- #
@@ -425,14 +488,22 @@ class Cp(Command):
             return Result.fail('cp: usage: cp <src> <dst>')
         src, dst = _resolve(ctx, paths[0]), _resolve(ctx, paths[1])
         try:
+            info = ctx.transport.list_files(src, itself=True)[0]
             data = _read_bytes(ctx.transport, src)
         except Exception as exc:
             return Result.fail(f'cp: {paths[0]}: {exc}')
         try:
-            ctx.transport.push(_dest_path(ctx, dst, src), data)
+            dst, existing = _destination(ctx, dst, src)
+            if dst == src:
+                return Result.fail(f'cp: {paths[0]} and {paths[1]} are the same file')
+            # POSIX: overwriting keeps the destination's own mode and owner; a
+            # new file takes the source's mode only.
+            warning = _push_as(
+                ctx.transport, dst, data, existing or info, owner=existing is not None
+            )
         except Exception as exc:
             return Result.fail(f'cp: {paths[1]}: {exc}')
-        return Result()
+        return Result(error=f'cp: {paths[1]}: {warning}' if warning else '')
 
 
 class Mv(Command):
@@ -446,12 +517,40 @@ class Mv(Command):
             return Result.fail('mv: usage: mv <src> <dst>')
         src, dst = _resolve(ctx, paths[0]), _resolve(ctx, paths[1])
         try:
+            info = ctx.transport.list_files(src, itself=True)[0]
+            dst, existing = _destination(ctx, dst, src)
             data = _read_bytes(ctx.transport, src)
-            ctx.transport.push(_dest_path(ctx, dst, src), data)
+            # Pebble has no rename, so this is copy-then-remove: if both names
+            # reach one file, the remove would destroy the only copy.
+            if dst == src or (
+                existing is not None and self._maybe_alias(ctx, src, info, data, dst, existing)
+            ):
+                return Result.fail(f'mv: {paths[0]} and {paths[1]} are the same file')
+            warning = _push_as(ctx.transport, dst, data, info, owner=True)
             ctx.transport.remove_path(src)
         except Exception as exc:
             return Result.fail(f'mv: {exc}')
-        return Result()
+        # POSIX: failing to duplicate the ownership is a diagnostic, but doesn't
+        # change the exit status.
+        return Result(error=f'mv: {paths[1]}: {warning}' if warning else '')
+
+    @staticmethod
+    def _maybe_alias(
+        ctx: ShellContext, src: str, info: Any, data: bytes, dst: str, existing: Any
+    ) -> bool:
+        """Whether *dst* could be *src* reached through a symlinked directory.
+
+        For example ``/bin/x`` and ``/usr/bin/x``. Pebble exposes neither inodes
+        nor link targets, so files that match in name, metadata and content are
+        assumed to be one: refusing to move a true duplicate is harmless, while
+        guessing wrong the other way deletes it. Differing basenames are safe,
+        because a push replaces the final path component rather than following it.
+        """
+        return (
+            posixpath.basename(src) == posixpath.basename(dst)
+            and _identity(info) == _identity(existing)
+            and _read_bytes(ctx.transport, dst) == data
+        )
 
 
 class Rm(Command):

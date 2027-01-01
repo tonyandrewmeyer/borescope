@@ -58,8 +58,8 @@ so they work against a rock with no shell and no coreutils.
 | `find` | `find [path] [-name PATTERN] [-type f\|d]` | Walk the tree, filtering by name/type. |
 | `stat` | `stat <path…>` | Show file metadata. |
 | `grep` | `grep [-i] [-v] [-n] [-c] PATTERN [file…]` | Search input for a pattern. |
-| `cp` | `cp <src> <dst>` | Copy a file within the container. |
-| `mv` | `mv <src> <dst>` | Move or rename a file. |
+| `cp` | `cp <src> <dst>` | Copy a file within the container. A new file takes the source's mode; an existing one keeps its own mode and owner. |
+| `mv` | `mv <src> <dst>` | Move or rename a file, keeping its mode and owner (but not its modification time, which Pebble can't set). |
 | `rm` | `rm [-r] [-f] <path…>` | Remove files or directories. |
 | `mkdir` | `mkdir [-p] <path…>` | Create directories. |
 | `touch` | `touch <path…>` | Create an empty file if it doesn't exist. |
