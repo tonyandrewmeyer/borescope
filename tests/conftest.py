@@ -41,6 +41,8 @@ class FakeTransport:
         self.files: dict[str, bytes] = {}
         self.dirs: set[str] = {'/'}
         self.links: dict[str, str] = {}
+        # (permissions, user_id, group_id) for files that aren't 0644 root:root.
+        self.attrs: dict[str, tuple[int, int, int]] = {}
 
     # -- test helpers ------------------------------------------------------
     def add_file(self, path: str, content: bytes | str = b'') -> None:
@@ -79,16 +81,17 @@ class FakeTransport:
             ftype = pebble.FileType.DIRECTORY
         else:
             ftype = pebble.FileType.FILE
+        perm, uid, gid = self.attrs.get(path, (0o755 if is_dir else 0o644, 0, 0))
         return pebble.FileInfo(
             path=path,
             name=posixpath.basename(path) or '/',
             type=ftype,
             size=None if is_dir or is_link else len(self.files[path]),
-            permissions=0o755 if is_dir else 0o644,
+            permissions=perm,
             last_modified=datetime.datetime(2026, 1, 1, 12, 0, 0),
-            user_id=0,
+            user_id=uid,
             user='root',
-            group_id=0,
+            group_id=gid,
             group='root',
         )
 
@@ -114,7 +117,17 @@ class FakeTransport:
         data = self.files[path]
         return io.BytesIO(data) if encoding is None else io.StringIO(data.decode(encoding))
 
-    def push(self, path, source, *, encoding='utf-8', make_dirs=False, **kwargs):
+    def push(
+        self,
+        path,
+        source,
+        *,
+        encoding='utf-8',
+        make_dirs=False,
+        permissions=None,
+        user_id=None,
+        group_id=None,
+    ):
         if isinstance(source, bytes):
             data = source
         elif isinstance(source, str):
@@ -123,6 +136,12 @@ class FakeTransport:
             raw = source.read()
             data = raw if isinstance(raw, bytes) else raw.encode(encoding)
         self.add_file(path, data)
+        # Like Pebble, every write replaces the file, resetting what isn't given.
+        self.attrs[path] = (
+            0o644 if permissions is None else permissions,
+            user_id or 0,
+            group_id or 0,
+        )
 
     def make_dir(self, path, *, make_parents=False, **kwargs):
         if not make_parents and posixpath.dirname(path) not in self.dirs:

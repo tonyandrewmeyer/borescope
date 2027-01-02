@@ -70,6 +70,14 @@ execute: |
     borescope_juju --command "cp ${workdir}/pushed-${via} ${workdir}/copied-${via}"
     cmp "${workdir}/src" "${workdir}/copied-${via}"
 
+    # mv carries an explicit mode and owner through the relay's pebble CLI.
+    cp "${workdir}/src" "${workdir}/secret"
+    chmod 600 "${workdir}/secret"
+    chown 1:1 "${workdir}/secret"
+    borescope_juju --command "mv ${workdir}/secret ${workdir}/moved-${via}"
+    cmp "${workdir}/src" "${workdir}/moved-${via}"
+    test "$(stat -c '%a %u %g' "${workdir}/moved-${via}")" = '600 1 1'
+
     # ... and cat reads it back through the same relay, unchanged.
     borescope_juju --command "cat ${workdir}/copied-${via}" \
       | MATCH '^alpha beta \| gamma > delta; echo pwned$'

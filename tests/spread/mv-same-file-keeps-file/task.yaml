@@ -1,0 +1,35 @@
+summary: |
+  POSIX XCU §mv — moving a file onto itself, directly or through a symlinked
+  directory, never destroys it.
+systems:
+  - ubuntu-24.04
+
+execute: |
+  # https://pubs.opengroup.org/onlinepubs/9699919799/utilities/mv.html
+  # DESCRIPTION step 2: when source and destination name the same existing file,
+  # mv may do nothing, or write a diagnostic and go on to the next operand. No
+  # permitted outcome removes the file. borescope takes the diagnostic option.
+  source "${SPREAD_PATH}/tests/spread/lib.sh"
+  pebble_up
+
+  workdir="$(mktemp -d)"
+  mkdir "${workdir}/real"
+  ln -s real "${workdir}/link"
+  printf 'precious\n' > "${workdir}/real/f"
+
+  for dst in real/f real link link/f; do
+    set +e
+    out="$(borescope_run --command "mv ${workdir}/real/f ${workdir}/${dst}" 2>&1)"
+    rc=$?
+    set -e
+
+    test "$rc" -ne 0
+    echo "$out" | MATCH 'mv:.*are the same file'
+    MATCH '^precious$' < "${workdir}/real/f"
+  done
+
+  rm -rf "${workdir}"
+
+restore: |
+  source "${SPREAD_PATH}/tests/spread/lib.sh"
+  pebble_down

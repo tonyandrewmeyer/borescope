@@ -77,6 +77,18 @@ def test_wrap_shlex_quotes_argv_with_shell_metacharacters():
     assert 'PEBBLE_SOCKET=/charm/containers/c/pebble.socket' in argv
 
 
+@pytest.mark.parametrize('runner_cls', [JujuSshRunner, JujuExecRunner])
+def test_wrap_strips_python_octal_prefix_from_mode(runner_cls):
+    # Pebble's CLI rejects shimmer's `-m 0o600` as an invalid mode.
+    argv = runner_cls('a/0', 'c').wrap(['pebble', 'push', '/tmp/x', '/f', '-m', '0o600'])
+    assert argv[-2:] == ['-m', '600']
+
+
+def test_wrap_leaves_exec_arguments_alone():
+    argv = JujuSshRunner('a/0', 'c').wrap(['pebble', 'exec', '--', 'tool', '-m', '0o600'])
+    assert argv[-2:] == ['-m', '0o600']
+
+
 # --------------------------------------------------------------------------- #
 # JujuExecRunner: the --via exec relay alternative.
 # --------------------------------------------------------------------------- #

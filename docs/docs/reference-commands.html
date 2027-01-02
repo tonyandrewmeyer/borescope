@@ -220,12 +220,12 @@ so they work against a rock with no shell and no coreutils.</p>
 <tr>
 <td><code>cp</code></td>
 <td><code>cp &lt;src&gt; &lt;dst&gt;</code></td>
-<td>Copy a file within the container.</td>
+<td>Copy a file within the container. A new file takes the source's mode; an existing one keeps its own mode and owner.</td>
 </tr>
 <tr>
 <td><code>mv</code></td>
 <td><code>mv &lt;src&gt; &lt;dst&gt;</code></td>
-<td>Move or rename a file.</td>
+<td>Move or rename a file, keeping its mode and owner (but not its modification time, which Pebble can't set).</td>
 </tr>
 <tr>
 <td><code>rm</code></td>

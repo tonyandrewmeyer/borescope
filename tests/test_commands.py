@@ -5,9 +5,17 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING, cast
+
 import pytest
+from ops import pebble
 
 from borescope.shell.commands.base import build_registry
+from borescope.shell.context import ShellContext
+from conftest import FakeTransport
+
+if TYPE_CHECKING:
+    from borescope.transport import Transport
 
 
 @pytest.fixture
@@ -159,6 +167,107 @@ def test_mkdir_touch_cp_mv_rm(registry, ctx, transport):
 
     assert run(registry, ctx, 'rm', '-r', '/work').code == 0
     assert '/work' not in transport.dirs
+
+
+@pytest.mark.parametrize('dst', ['/etc/hostname', '/etc', '/etc/../etc/hostname'])
+@pytest.mark.parametrize('name', ['cp', 'mv'])
+def test_cp_mv_onto_itself_is_refused(registry, ctx, transport, name, dst):
+    result = run(registry, ctx, name, '/etc/hostname', dst)
+    assert result.code == 1
+    assert 'are the same file' in result.error
+    assert transport.files['/etc/hostname'] == b'borescope\n'
+
+
+class SymlinkedDirTransport(FakeTransport):
+    """A filesystem where ``/alias`` is a symlink to ``/etc``, followed like Pebble does."""
+
+    @staticmethod
+    def _real(path):
+        return '/etc' + path[len('/alias') :] if path.startswith('/alias') else path
+
+    def list_files(self, path, **kwargs):
+        return super().list_files(self._real(path), **kwargs)
+
+    def pull(self, path, **kwargs):
+        return super().pull(self._real(path), **kwargs)
+
+    def push(self, path, source, **kwargs):
+        super().push(self._real(path), source, **kwargs)
+
+
+@pytest.mark.parametrize('dst', ['/alias', '/alias/f'])
+def test_mv_onto_itself_through_symlinked_dir_keeps_file(registry, target, dst):
+    transport = SymlinkedDirTransport()
+    transport.add_file('/etc/f', 'precious')
+    ctx = ShellContext(transport=cast('Transport', transport), target=target)
+    result = run(registry, ctx, 'mv', '/etc/f', dst)
+    assert result.code == 1
+    assert 'are the same file' in result.error
+    assert transport.files['/etc/f'] == b'precious'
+
+
+def test_mv_replaces_same_named_file_with_different_content(registry, ctx, transport):
+    # Same basename, size, mode and mtime: only the content tells them apart.
+    transport.add_file('/a/f', 'new')
+    transport.add_file('/b/f', 'old')
+    assert run(registry, ctx, 'mv', '/a/f', '/b').code == 0
+    assert transport.files['/b/f'] == b'new'
+    assert '/a/f' not in transport.files
+
+
+def test_mv_keeps_source_when_destination_cannot_be_checked(registry, ctx, transport, monkeypatch):
+    real = transport.list_files
+
+    def flaky(path, **kwargs):
+        if path == '/var/log':
+            raise TimeoutError('relay dropped')
+        return real(path, **kwargs)
+
+    monkeypatch.setattr(transport, 'list_files', flaky)
+    result = run(registry, ctx, 'mv', '/etc/hostname', '/var/log')
+    assert result.code == 1
+    assert 'relay dropped' in result.error
+    assert '/etc/hostname' in transport.files
+
+
+def test_mv_preserves_mode_and_ownership(registry, ctx, transport):
+    transport.add_file('/work/old', 'x')
+    for dst in ('/work/new', '/work/old'):
+        transport.add_file('/etc/secret', 'k')
+        transport.attrs['/etc/secret'] = (0o600, 7, 8)
+        assert run(registry, ctx, 'mv', '/etc/secret', dst).code == 0
+        assert transport.attrs[dst] == (0o600, 7, 8)
+
+
+def test_cp_new_file_takes_source_mode_only(registry, ctx, transport):
+    transport.attrs['/etc/hostname'] = (0o750, 7, 8)
+    assert run(registry, ctx, 'cp', '/etc/hostname', '/work').code == 0
+    assert transport.attrs['/work'] == (0o750, 0, 0)
+
+
+def test_cp_over_existing_file_keeps_its_mode_and_ownership(registry, ctx, transport):
+    transport.add_file('/work/secret', 'old')
+    transport.attrs['/work/secret'] = (0o600, 7, 8)
+    assert run(registry, ctx, 'cp', '/etc/hostname', '/work/secret').code == 0
+    assert transport.files['/work/secret'] == b'borescope\n'
+    assert transport.attrs['/work/secret'] == (0o600, 7, 8)
+
+
+def test_mv_warns_when_ownership_cannot_be_set(registry, ctx, transport, monkeypatch):
+    transport.attrs['/etc/hostname'] = (0o600, 7, 8)
+    real = transport.push
+
+    def unprivileged(path, source, *, user_id=None, **kwargs):
+        if user_id is not None:
+            raise pebble.PathError('permission-denied', 'chown: operation not permitted')
+        real(path, source, **{k: v for k, v in kwargs.items() if k != 'group_id'})
+
+    monkeypatch.setattr(transport, 'push', unprivileged)
+    result = run(registry, ctx, 'mv', '/etc/hostname', '/etc/moved')
+    assert result.code == 0
+    assert 'ownership not preserved' in result.error
+    assert transport.attrs['/etc/moved'] == (0o600, 0, 0)
+    assert '/etc/hostname' not in transport.files
 
 
 def test_rm_missing_without_force_errors(registry, ctx):

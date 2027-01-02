@@ -1,0 +1,33 @@
+summary: |
+  POSIX XCU §cp — a new file takes the source's permission bits; an existing
+  destination keeps its own mode and owner.
+systems:
+  - ubuntu-24.04
+
+execute: |
+  # https://pubs.opengroup.org/onlinepubs/9699919799/utilities/cp.html
+  # DESCRIPTION step 3: an existing dest_file is opened with O_TRUNC and written
+  # (3.a), which leaves its mode and owner alone; otherwise it is created with
+  # "the file permission bits of source_file" (3.b).
+  source "${SPREAD_PATH}/tests/spread/lib.sh"
+  pebble_up
+
+  workdir="$(mktemp -d)"
+  printf 'new\n' > "${workdir}/src"
+  chmod 750 "${workdir}/src"
+  printf 'old\n' > "${workdir}/existing"
+  chown 1:1 "${workdir}/existing"
+  chmod 600 "${workdir}/existing"
+
+  borescope_run --command "cp ${workdir}/src ${workdir}/created"
+  test "$(stat -c '%a' "${workdir}/created")" = '750'
+
+  borescope_run --command "cp ${workdir}/src ${workdir}/existing"
+  MATCH '^new$' < "${workdir}/existing"
+  test "$(stat -c '%a %u %g' "${workdir}/existing")" = '600 1 1'
+
+  rm -rf "${workdir}"
+
+restore: |
+  source "${SPREAD_PATH}/tests/spread/lib.sh"
+  pebble_down

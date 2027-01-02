@@ -1,0 +1,34 @@
+summary: |
+  POSIX XCU §mv — the moved file keeps its mode, user ID and group ID, whether
+  or not the destination already existed.
+systems:
+  - ubuntu-24.04
+
+execute: |
+  # https://pubs.opengroup.org/onlinepubs/9699919799/utilities/mv.html
+  # DESCRIPTION step 6: a move that can't be a rename() duplicates the file's
+  # "user ID and group ID" and "file mode". borescope's moves always take this
+  # path, because Pebble's files API has no rename.
+  source "${SPREAD_PATH}/tests/spread/lib.sh"
+  pebble_up
+
+  workdir="$(mktemp -d)"
+  printf 'old\n' > "${workdir}/existing"
+  chmod 644 "${workdir}/existing"
+
+  for dst in new existing; do
+    printf 'secret\n' > "${workdir}/src"
+    chown 1:1 "${workdir}/src"
+    chmod 600 "${workdir}/src"
+
+    borescope_run --command "mv ${workdir}/src ${workdir}/${dst}"
+    test ! -e "${workdir}/src"
+    MATCH '^secret$' < "${workdir}/${dst}"
+    test "$(stat -c '%a %u %g' "${workdir}/${dst}")" = '600 1 1'
+  done
+
+  rm -rf "${workdir}"
+
+restore: |
+  source "${SPREAD_PATH}/tests/spread/lib.sh"
+  pebble_down

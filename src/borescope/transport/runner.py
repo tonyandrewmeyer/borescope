@@ -39,6 +39,21 @@ from collections.abc import Mapping
 from typing import IO, Any
 
 
+def _plain_octal_mode(argv: list[str]) -> list[str]:
+    """Rewrite ``-m 0o600`` as ``-m 600`` in a ``pebble push`` / ``mkdir`` argv.
+
+    shimmer formats permissions with ``oct()``, but Pebble's CLI parses the mode as
+    bare base-8 digits and rejects the ``0o`` prefix. Other subcommands (notably
+    ``exec``, whose tail is the user's own) are left alone.
+    """
+    if len(argv) < 2 or argv[1] not in ('push', 'mkdir'):
+        return argv
+    return [
+        arg[2:] if prev == '-m' and arg.startswith('0o') else arg
+        for prev, arg in zip(['', *argv], argv, strict=False)
+    ]
+
+
 class _JujuRunnerBase:
     """Shared wrap/run/popen plumbing for the two Juju-based runners.
 
@@ -91,7 +106,8 @@ class _JujuRunnerBase:
 
     def wrap(self, argv: list[str]) -> list[str]:
         """Build the full local argv (juju prefix + env shim + pebble argv)."""
-        return [*self._prefix(), *self._quote_tail([*self._remote_env_shim(), *argv])]
+        tail = [*self._remote_env_shim(), *_plain_octal_mode(argv)]
+        return [*self._prefix(), *self._quote_tail(tail)]
 
     def run(
         self,
